@@ -115,7 +115,8 @@ def quantize_sweep(cfg: DictConfig):
             total_sds = 0.0
             total_cka = 0.0
             total_ppl = 0.0
-            count = 0
+            count = 0  # number of perplexity evaluations
+            n_batches = 0  # number of batches that contributed MSE/SDS/CKA
             batch_texts = []
             sample_texts = []
 
@@ -142,6 +143,7 @@ def quantize_sweep(cfg: DictConfig):
                 total_mse += mse
                 total_sds += sds
                 total_cka += cka
+                n_batches += 1
 
                 for text in sample_texts[:5]:
                     total_ppl += compute_perplexity_with_quantised_layer3(
@@ -159,9 +161,13 @@ def quantize_sweep(cfg: DictConfig):
             results[key] = {
                 "bits": bits,
                 "mode": mode,
-                "avg_mse": total_mse / max(1, count),
-                "avg_sds": total_sds / max(1, count),
-                "avg_cka": total_cka / max(1, count),
+                # Geometry metrics are summed once per batch, so average over batches,
+                # not over the number of perplexity samples (which inflated the divisor).
+                "avg_mse": total_mse / max(1, n_batches),
+                "avg_sds": total_sds / max(1, n_batches),
+                "avg_cka": total_cka / max(1, n_batches),
+                "n_batches": n_batches,
+                "n_ppl_samples": count,
                 "avg_ppl": math.exp(total_ppl / max(1, count)),
             }
 
